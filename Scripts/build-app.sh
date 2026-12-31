@@ -23,6 +23,7 @@ rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Frameworks"
 cp "$BIN_DIR/$EXE" "$CONTENTS/MacOS/$EXE"
 cp Resources/Info.plist "$CONTENTS/Info.plist"
+cp -R Resources/Fonts "$CONTENTS/Resources/Fonts"
 
 # SwiftPM resource bundles (if any) next to the binary.
 for b in "$BIN_DIR"/*.bundle; do
@@ -31,7 +32,7 @@ done
 
 echo "==> icon"
 mkdir -p "$ICON_TMP"
-swift Scripts/make-icon.swift "$ICON_TMP/icon-1024.png"
+cp Resources/AppIcon-1024.png "$ICON_TMP/icon-1024.png"
 ICONSET="$ICON_TMP/AppIcon.iconset"
 mkdir "$ICONSET"
 for s in 16 32 128 256 512; do

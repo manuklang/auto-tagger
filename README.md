@@ -1,6 +1,6 @@
 # Auto-Tagger
 
-Native macOS-App (SwiftUI, Liquid Glass), die DJ-Tracks automatisch mit Metadaten aus Online-Plattformen taggt:
+Native macOS-App (SwiftUI), die DJ-Tracks automatisch mit Metadaten aus Online-Plattformen taggt:
 Titel, Artist, Label, Genre, BPM, Key, Erscheinungsdatum, Cover und mehr. Unterstützte Formate: MP3, FLAC, AIFF,
 WAV, M4A/AAC und OGG. Dateien oder ganze Ordner in das Fenster ziehen, Felder und Plattformen wählen, "Taggen" drücken.
 
@@ -24,8 +24,8 @@ brew install taglib
 open build/Auto-Tagger.app
 ```
 
-Das Skript baut die App im Release-Modus, erzeugt das Icon, kopiert die benötigten Bibliotheken (TagLib) in das
-Bundle, passt die Bibliothekspfade an und signiert die App ad hoc. Das Ergebnis liegt in `build/Auto-Tagger.app`
+Das Skript baut die App im Release-Modus, erzeugt das Icon aus `Resources/AppIcon-1024.png`, kopiert die Schrift
+Rubik (SIL OFL, `Resources/Fonts`) und die benötigten Bibliotheken (TagLib) in das Bundle, passt die Bibliothekspfade an und signiert die App ad hoc. Das Ergebnis liegt in `build/Auto-Tagger.app`
 und kann nach `/Programme` verschoben werden. Beim ersten Start gegebenenfalls Rechtsklick > "Öffnen", da die
 App nicht notarisiert ist.
 
@@ -33,7 +33,7 @@ Tests: `swift test`. Kommandozeilen-Variante: `swift run tagger-cli`.
 
 ## Prüfen, Speichern, Rückgängig
 
-Ein Tagging-Lauf schreibt nichts in deine Dateien. Er erzeugt nur Vorschläge, die du im Prüfbereich siehst
+Ein Tagging-Lauf schreibt nichts in deine Dateien. Er erzeugt nur Vorschläge, die du unter „Prüfen“ siehst
 (alter Wert, neuer Wert, Cover-Vorschau). Erst wenn du speicherst, wird geschrieben.
 
 - **Prüfen:** Vorschläge einzeln annehmen, ändern oder verwerfen. Nicht gespeicherte Änderungen bleiben als
@@ -46,7 +46,7 @@ Ein Tagging-Lauf schreibt nichts in deine Dateien. Er erzeugt nur Vorschläge, d
 - **Rückgängig:** `⌥⌘Z` stellt genau die Felder wieder her, die die letzte Speicherung geschrieben hat; vorher
   leere Felder werden wieder entfernt. Es gibt nur diese eine Ebene, sie gilt nur bis zum Beenden der App und
   verfällt, sobald erneut gespeichert wird. Danach sind die Vorschläge wieder ausstehend.
-- **Cover-Werkzeuge:** Im Cover-Menü (Werkzeugleiste, Kontextmenü, Prüfbereich) lässt sich ein eigenes Bild
+- **Cover-Werkzeuge:** Unter „Prüfen“, im Kontextmenü und im „…“-Menü einer Zeile lässt sich ein eigenes Bild
   wählen, das Cover entfernen oder neu von der Plattform holen. Auch das sind nur Vorschläge, bis du speicherst. Nicht dekodierbare Bilder werden mit Meldung abgelehnt; große Bilder werden
   unverändert übernommen (keine stille Neukomprimierung).
 
@@ -85,5 +85,5 @@ den Einstellungen der App ein (Cmd+,). Sie werden ausschließlich im macOS-Schl�
 | Beatsource | in Beatport aufgegangen, standardmäßig deaktiviert |
 
 Pro Datei gewinnt die erste Plattform in der Prioritätsliste mit einem guten Treffer; die Reihenfolge lässt sich
-in der Seitenleiste per Drag and Drop ändern. Fällt eine Plattform aus (Netzwerkfehler, Rate-Limit, geänderte
+unter „Plattformen“ per Drag and Drop ändern. Fällt eine Plattform aus (Netzwerkfehler, Rate-Limit, geänderte
 Seite), wird automatisch die nächste verwendet.

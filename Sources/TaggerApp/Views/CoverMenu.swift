@@ -3,7 +3,7 @@ import SwiftUI
 import TaggerCore
 import UniformTypeIdentifiers
 
-/// The three cover tools for the given rows; used in the toolbar menu, the context menu and the review pane.
+/// The three cover tools for the given rows; used in the row menus and the review pane.
 struct CoverMenuItems: View {
     static let notAnImageMessage = "Die Datei ist kein lesbares Bild. Verwende ein JPEG- oder PNG-Bild."
 
@@ -49,18 +49,5 @@ struct CoverMenuItems: View {
                 }
             }
         }
-    }
-}
-
-/// Toolbar menu "Cover" for the selected rows.
-struct CoverMenu: View {
-    @Environment(LibraryModel.self) private var library
-
-    var body: some View {
-        Menu("Cover", systemImage: "photo") {
-            CoverMenuItems(targets: library.selection)
-        }
-        .disabled(library.selection.isEmpty || library.isBusy)
-        .help(library.selection.isEmpty ? "Erst Dateien auswählen" : "Cover der ausgewählten Dateien ändern")
     }
 }

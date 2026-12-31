@@ -1,98 +1,221 @@
-import ImageIO
 import SwiftUI
 import TaggerCore
 
-/// Review pane (inspector, content layer: no glass). One selected row: every proposed field as
-/// "old → new" with a tick and an editable value, plus the cover. Several rows: a summary and the cover tools.
+/// Review pane. One selected track: a "player" card with its cover and the main actions, then every proposed
+/// field as "old → new" with a tick and an editable value. Several tracks: a summary and the cover tools.
 struct ChangesPane: View {
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
-        let ids = library.selection
-        if ids.count == 1, let id = ids.first, let row = library.row(id) {
-            RowChanges(row: row)
-                .task(id: id) { await library.loadOriginal(id) }
-        } else if ids.count > 1 {
-            MultiSelection(ids: ids)
-        } else {
-            ContentUnavailableView("Keine Datei ausgewählt", systemImage: "music.note.list",
-                                   description: Text("Wähle eine Datei aus, um ihre Änderungen zu prüfen."))
+        VStack(spacing: 0) {
+            PaneHeader(title: Pane.review.title)
+            let ids = library.selection
+            if ids.count == 1, let id = ids.first, let row = library.row(id) {
+                TrackReview(row: row)
+                    .id(id) // text fields and scroll position start fresh for every track
+                    .task(id: id) { await library.loadOriginal(id) }
+            } else if ids.count > 1 {
+                MultiSelection(ids: ids)
+            } else {
+                NothingSelected()
+            }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
-private struct RowChanges: View {
+private struct NothingSelected: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            LogoMark(color: .white.opacity(0.5))
+                .frame(width: 72, height: 72)
+            Text("Kein Track ausgewählt")
+                .font(.rubik(16, .medium))
+            Text("Wähle rechts einen Track aus, um seine Änderungen zu prüfen.")
+                .foregroundStyle(Theme.mist)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 36)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct TrackReview: View {
     @Environment(LibraryModel.self) private var library
     let row: FileRow
 
     var body: some View {
-        Form {
-            Section {
-                LabeledContent("Datei", value: row.fileName)
-                if !row.hasPending {
-                    Text(row.pending == nil ? "Keine offenen Änderungen." : "Kein Feld ist zum Speichern angehakt.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            if let p = row.pending, !textFields(p).isEmpty {
-                Section("Felder") {
-                    ForEach(textFields(p), id: \.self) { field in
-                        FieldRow(field: field,
-                                 oldValue: p.original[text: field],
-                                 newValue: p.values[text: field],
-                                 isIncluded: p.fields.contains(field),
-                                 setIncluded: { on in
-                                     library.editPending(row.id) { on ? $0.include(field) : $0.exclude(field) }
-                                 },
-                                 setText: { text in library.editText(row.id, field, text) })
+        ScrollView {
+            VStack(spacing: 12) {
+                PlayerCard(row: row)
+                Group {
+                    if let p = row.pending {
+                        let fields = textFields(p)
+                        if !row.hasPending {
+                            hint("Kein Feld ist zum Speichern angehakt.")
+                        }
+                        ForEach(fields, id: \.self) { field in
+                            PaneCard {
+                                FieldRow(field: field,
+                                         oldValue: p.original[text: field],
+                                         newValue: p.values[text: field],
+                                         isIncluded: p.fields.contains(field),
+                                         setIncluded: { on in
+                                             library.editPending(row.id) { on ? $0.include(field) : $0.exclude(field) }
+                                         },
+                                         setText: { text in library.editText(row.id, field, text) })
+                            }
+                        }
+                    } else {
+                        hint("Keine offenen Änderungen.")
                     }
+                    CoverCard(row: row)
                 }
+                .disabled(library.isBusy)
             }
-            Section("Cover") {
-                coverPreview
-                HStack {
-                    Button("Bild wählen …") { CoverMenuItems.chooseImage(for: [row.id], library: library) }
-                    Button("Entfernen") { library.removeCover(for: [row.id]) }
-                        .disabled(effectiveCover == nil)
-                }
-            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
         }
-        .formStyle(.grouped)
-        .disabled(library.isBusy)
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text).foregroundStyle(Theme.mist).padding(.vertical, 4)
     }
 
     private func textFields(_ p: PendingChange) -> [TagField] {
         TagField.allCases.filter { $0 != .cover && (row.reviewFields.contains($0) || p.fields.contains($0)) }
     }
+}
 
-    /// The cover a save would leave on the file: the pending value only while the cover is ticked.
-    private var effectiveCover: Data? {
-        guard let p = row.pending else { return row.original?.cover }
-        return p.fields.contains(.cover) ? p.values.cover : p.original.cover
+/// Large cover, title and artist as they will be after saving, and the transport row: discard, previous,
+/// save (or tag), next, undo.
+private struct PlayerCard: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(LibraryModel.self) private var library
+    let row: FileRow
+
+    var body: some View {
+        VStack(spacing: 14) {
+            CoverImage(source: row.coverSource, size: 190, cornerRadius: 10)
+                .shadow(color: Theme.accent.opacity(0.9), radius: 28)
+                .padding(.top, 8)
+                .accessibilityLabel("Cover")
+            VStack(spacing: 4) {
+                Text(row.displayTitle).font(.rubik(18, .medium))
+                Text(row.displayArtist).foregroundStyle(Theme.mist)
+            }
+            .lineLimit(2)
+            .multilineTextAlignment(.center)
+            .textSelection(.enabled)
+            transport
+            if !facts.isEmpty {
+                Text(facts)
+                    .font(.rubik(12, .medium).monospacedDigit())
+                    .lineLimit(1)
+                    .padding(.horizontal, 14)
+                    .frame(height: 28)
+                    .background(.white.opacity(0.1), in: .capsule)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(16)
+        .background {
+            LinearGradient(colors: [Theme.night, Theme.accent.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                .background(Theme.night)
+        }
+        .clipShape(.rect(cornerRadius: 26))
+    }
+
+    private var transport: some View {
+        let previous = library.neighbor(of: row.id, offset: -1)
+        let next = library.neighbor(of: row.id, offset: 1)
+        return HStack(spacing: 14) {
+            Button("Änderungen verwerfen", systemImage: "xmark") { library.discard(rows: [row.id]) }
+                .buttonStyle(CircleButtonStyle())
+                .disabled(library.isBusy || row.pending == nil)
+                .help("Änderungen an diesem Track verwerfen")
+            Button("Vorheriger Track", systemImage: "backward.end.fill") {
+                if let previous { library.selection = [previous] }
+            }
+            .buttonStyle(CircleButtonStyle())
+            .disabled(previous == nil)
+            .help("Vorheriger Track")
+            mainButton
+            Button("Nächster Track", systemImage: "forward.end.fill") {
+                if let next { library.selection = [next] }
+            }
+            .buttonStyle(CircleButtonStyle())
+            .disabled(next == nil)
+            .help("Nächster Track")
+            Button("Letztes Speichern rückgängig machen", systemImage: "arrow.uturn.backward") { library.undo() }
+                .buttonStyle(CircleButtonStyle())
+                .disabled(library.isBusy || !library.canUndo)
+                .help("Letztes Speichern rückgängig machen")
+        }
     }
 
     @ViewBuilder
-    private var coverPreview: some View {
-        let p = row.pending
-        let old = p?.original.cover ?? row.original?.cover
-        let showsNew = p.map { $0.fields.contains(.cover) || row.reviewFields.contains(.cover) } ?? false
-        HStack(spacing: 12) {
-            CoverThumbnail(data: old, caption: "Alt", missing: row.original == nil && p == nil ? "…" : "kein Cover")
-            if showsNew, let p {
-                Image(systemName: "arrow.right")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                CoverThumbnail(data: p.values.cover, caption: "Neu", missing: "wird entfernt")
+    private var mainButton: some View {
+        if row.hasPending {
+            Button("Diesen Track speichern", systemImage: "checkmark") {
+                library.selection = [row.id]
+                library.save(onlySelection: true)
             }
+            .buttonStyle(CircleButtonStyle(diameter: 52, prominent: true))
+            .disabled(library.isBusy)
+            .help("Diesen Track speichern")
+        } else {
+            Button("Diesen Track taggen", systemImage: "sparkles") {
+                library.selection = [row.id]
+                library.start(settings: settings)
+            }
+            .buttonStyle(CircleButtonStyle(diameter: 52, prominent: true))
+            .disabled(!library.canTag(settings))
+            .help("Vorschläge für diesen Track holen")
         }
-        if showsNew, let p {
-            Toggle("Cover übernehmen", isOn: Binding {
-                p.fields.contains(.cover)
-            } set: { on in
-                library.editPending(row.id) { on ? $0.include(.cover) : $0.exclude(.cover) }
-            })
-            .toggleStyle(.checkbox)
+    }
+
+    private var facts: String {
+        [row.effective(.bpm).map { "\($0) BPM" }, row.effective(.key), row.effective(.genre)]
+            .compactMap(\.self).joined(separator: " · ")
+    }
+}
+
+/// Old and new cover with the cover tools.
+private struct CoverCard: View {
+    @Environment(LibraryModel.self) private var library
+    let row: FileRow
+
+    var body: some View {
+        PaneCard(title: "Cover") {
+            if let p = row.pending, p.fields.contains(.cover) || row.reviewFields.contains(.cover) {
+                HStack(spacing: 12) {
+                    labelled("Alt", p.original.cover, missing: "kein Cover")
+                    Image(systemName: "arrow.right")
+                        .foregroundStyle(Theme.mist)
+                        .accessibilityHidden(true)
+                    labelled("Neu", p.values.cover, missing: "wird entfernt")
+                }
+                Toggle("Cover übernehmen", isOn: Binding {
+                    p.fields.contains(.cover)
+                } set: { on in
+                    library.editPending(row.id) { on ? $0.include(.cover) : $0.exclude(.cover) }
+                })
+                .toggleStyle(.checkbox)
+            }
+            CoverMenuItems(targets: [row.id])
+                .buttonStyle(.plain)
         }
+    }
+
+    private func labelled(_ caption: String, _ data: Data?, missing: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            CoverImage(source: .data(data), size: 72, cornerRadius: 12)
+            Text(data == nil ? "\(caption): \(missing)" : caption)
+                .font(.rubik(11))
+                .foregroundStyle(Theme.mist)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -101,62 +224,34 @@ private struct MultiSelection: View {
     let ids: Set<URL>
 
     var body: some View {
-        let pending = library.rows.reduce(0) { $0 + (ids.contains($1.id) && $1.hasPending ? 1 : 0) }
-        Form {
-            Section {
-                Text("\(ids.count) Dateien ausgewählt").font(.headline)
-                Text(pending == 0 ? "Keine offenen Änderungen" : "\(pending) mit offenen Änderungen")
-                    .foregroundStyle(.secondary)
-            }
-            Section("Cover für alle ausgewählten Dateien") {
-                CoverMenuItems(targets: ids)
-                    .buttonStyle(.link)
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-/// 64 pt cover preview; the thumbnail is decoded off the main actor.
-private struct CoverThumbnail: View {
-    let data: Data?
-    let caption: String
-    let missing: String
-    @ViewState private var image: CGImage?
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Group {
-                if let image {
-                    Image(decorative: image, scale: 2)
-                        .resizable()
-                        .scaledToFit()
-                } else {
-                    Text(data == nil ? missing : "…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+        let pending = library.selectedPendingCount
+        ScrollView {
+            VStack(spacing: 12) {
+                VStack(spacing: 8) {
+                    Text("\(ids.count) Tracks ausgewählt")
+                        .font(.rubik(18, .medium))
+                    Text(pending == 0 ? "Keine offenen Änderungen" : "\(pending) mit offenen Änderungen")
+                        .foregroundStyle(Theme.mist)
+                    if pending > 0 {
+                        Button("Auswahl speichern (\(pending))", systemImage: "square.and.arrow.down") {
+                            library.save(onlySelection: true)
+                        }
+                        .buttonStyle(PillButtonStyle(prominent: true))
+                        .disabled(library.isBusy)
+                        .padding(.top, 6)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 26)
+                .background { BrandGradient() }
+                .clipShape(.rect(cornerRadius: 26))
+                PaneCard(title: "Cover für alle ausgewählten Tracks") {
+                    CoverMenuItems(targets: ids)
+                        .buttonStyle(.plain)
                 }
             }
-            .frame(width: 64, height: 64)
-            .background(.quaternary, in: .rect(cornerRadius: 6))
-            .clipShape(.rect(cornerRadius: 6))
-            Text(caption).font(.caption).foregroundStyle(.secondary)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(caption): \(data == nil ? missing : "Cover")")
-        .task(id: data) {
-            image = nil
-            guard let data else { return }
-            image = await Task.detached(priority: .userInitiated) { Self.thumbnail(data) }.value
-        }
-    }
-
-    nonisolated private static func thumbnail(_ data: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                        kCGImageSourceThumbnailMaxPixelSize: 128,
-                                        kCGImageSourceCreateThumbnailWithTransform: true]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }

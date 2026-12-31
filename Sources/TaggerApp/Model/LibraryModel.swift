@@ -11,6 +11,14 @@ final class LibraryModel {
 
     var rows: [FileRow] = []
     var selection: Set<URL> = []
+    /// Filters the list. Rows that are filtered out leave the selection, so no action touches a hidden row
+    /// through it.
+    var searchText = "" {
+        didSet {
+            guard searchText != oldValue, !selection.isEmpty else { return }
+            selection.formIntersection(visibleRows.map(\.id))
+        }
+    }
     var isRunning = false
     var isSaving = false
     var isAdding = false
@@ -20,7 +28,7 @@ final class LibraryModel {
     /// Files in the current (or last) run; 0 when nothing ran yet.
     var runTotal = 0
     var counts: (done: Int, found: Int, notFound: Int, failed: Int) = (0, 0, 0, 0)
-    /// Whether the floating progress bar is shown (while running or saving, and afterwards until the next action).
+    /// Whether the hero shows the run or save summary (while running or saving, and afterwards until the next action).
     var showsProgress = false
     /// Result of the last save or undo, shown in the progress area instead of the run summary.
     var writeSummary: WriteSummary?
@@ -45,6 +53,22 @@ final class LibraryModel {
     /// Taggen, Speichern, Rückgängig and the cover tools are disabled while this is true.
     var isBusy: Bool { isRunning || isSaving || isAdding }
 
+    /// The rows that match the search, in list order.
+    var visibleRows: [FileRow] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return rows }
+        return rows.filter { row in
+            [row.fileName, row.displayTitle, row.displayArtist].contains { $0.localizedStandardContains(query) }
+        }
+    }
+
+    /// The row `offset` places from the selected one in the visible list, if there is one.
+    func neighbor(of id: URL, offset: Int) -> URL? {
+        let visible = visibleRows
+        guard let i = visible.firstIndex(where: { $0.id == id }), visible.indices.contains(i + offset) else { return nil }
+        return visible[i + offset].id
+    }
+
     func row(_ id: URL) -> FileRow? { index[id].map { rows[$0] } }
 
     func mutateRow(_ id: URL, _ body: (inout FileRow) -> Void) {
@@ -59,6 +83,7 @@ final class LibraryModel {
     func add(_ urls: [URL]) {
         guard !isBusy, !urls.isEmpty else { return }
         isAdding = true
+        searchText = "" // new rows must not stay hidden behind an old search
         hideProgress()
         let known = Set(index.keys)
         Task {
@@ -81,6 +106,7 @@ final class LibraryModel {
         rows = []
         index = [:]
         selection = []
+        searchText = ""
         runTotal = 0
         counts = (0, 0, 0, 0)
         platformErrors = [:]

@@ -11,10 +11,12 @@ struct TaggerApp: App {
             ContentView()
                 .environment(settings)
                 .environment(appDelegate.library)
-                .frame(minWidth: 1000, minHeight: 600)
+                .frame(minWidth: 1040, minHeight: 660)
                 .background(WindowCloseGuard { appDelegate.confirmDiscard() })
         }
-        .defaultSize(width: 1240, height: 760)
+        .windowStyle(.hiddenTitleBar)
+        .windowBackgroundDragBehavior(.enabled)
+        .defaultSize(width: 1280, height: 820)
         .commands {
             AppCommands(library: appDelegate.library)
         }

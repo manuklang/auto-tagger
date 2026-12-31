@@ -11,7 +11,12 @@
 #include <taglib/mpegfile.h>
 #include <taglib/mp4file.h>
 #include <taglib/id3v2tag.h>
+#include <taglib/mp4tag.h>
+#include <taglib/mp4item.h>
 #include <taglib/id3v2header.h>
+#include <taglib/generalencapsulatedobjectframe.h>
+#include <taglib/aifffile.h>
+#include <taglib/wavfile.h>
 
 #include <cstdlib>
 #include <cstring>
@@ -102,6 +107,50 @@ void ctl_set_list(ctl_handle *handle, const char *key, const char *const *values
         if (!list.isEmpty()) props.insert(k, list);
     }
     handle->ref.file()->setProperties(props);
+}
+
+static unsigned char *copy_bytes(const TagLib::ByteVector &data, size_t *len) {
+    if (data.isEmpty()) return nullptr;
+    unsigned char *out = static_cast<unsigned char *>(std::malloc(data.size()));
+    if (!out) return nullptr;
+    std::memcpy(out, data.data(), data.size());
+    if (len) *len = data.size();
+    return out;
+}
+
+static TagLib::ID3v2::Tag *id3v2_tag(TagLib::File *file) {
+    if (auto *f = dynamic_cast<TagLib::MPEG::File *>(file)) return f->hasID3v2Tag() ? f->ID3v2Tag() : nullptr;
+    if (auto *f = dynamic_cast<TagLib::RIFF::AIFF::File *>(file)) return f->hasID3v2Tag() ? f->tag() : nullptr;
+    if (auto *f = dynamic_cast<TagLib::RIFF::WAV::File *>(file)) return f->hasID3v2Tag() ? f->ID3v2Tag() : nullptr;
+    return nullptr;
+}
+
+unsigned char *ctl_get_object(ctl_handle *handle, const char *description, size_t *len) {
+    if (len) *len = 0;
+    if (!handle || !description) return nullptr;
+    TagLib::ID3v2::Tag *tag = id3v2_tag(handle->ref.file());
+    if (!tag) return nullptr;
+    TagLib::String wanted(description, TagLib::String::UTF8);
+    const TagLib::ID3v2::FrameList frames = tag->frameList("GEOB");
+    for (auto *frame : frames) {
+        auto *object = dynamic_cast<TagLib::ID3v2::GeneralEncapsulatedObjectFrame *>(frame);
+        if (object && object->description() == wanted) return copy_bytes(object->object(), len);
+    }
+    return nullptr;
+}
+
+unsigned char *ctl_get_mp4_item(ctl_handle *handle, const char *name, size_t *len) {
+    if (len) *len = 0;
+    if (!handle || !name) return nullptr;
+    auto *file = dynamic_cast<TagLib::MP4::File *>(handle->ref.file());
+    if (!file || !file->tag()) return nullptr;
+    TagLib::String key(name, TagLib::String::UTF8);
+    if (!file->tag()->contains(key)) return nullptr;
+    const TagLib::MP4::Item item = file->tag()->item(key);
+    const TagLib::StringList text = item.toStringList();
+    if (!text.isEmpty()) return copy_bytes(text.front().data(TagLib::String::UTF8), len);
+    const TagLib::ByteVectorList raw = item.toByteVectorList();
+    return raw.isEmpty() ? nullptr : copy_bytes(raw.front(), len);
 }
 
 static const TagLib::String kFrontCover("Front Cover");

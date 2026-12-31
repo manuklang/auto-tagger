@@ -68,6 +68,37 @@ public struct AudioFile {
         }
     }
 
+    /// Audio length in seconds.
+    public func duration() throws -> TimeInterval {
+        let h = try open()
+        defer { ctl_close(h) }
+        return Double(ctl_audio_length_ms(h)) / 1000
+    }
+
+    /// Where DJ programs keep one piece of data, by container format.
+    struct EmbeddedData {
+        /// Description of an ID3v2 GEOB frame (MP3, AIFF, WAV).
+        let object: String
+        /// Vorbis comment (FLAC, OGG).
+        let comment: String
+        /// Full name of an MP4 item.
+        let mp4Item: String
+    }
+
+    /// The raw bytes, or `nil` if the file has none. Text values are returned as UTF-8.
+    func read(_ location: EmbeddedData) throws -> Data? {
+        let h = try open()
+        defer { ctl_close(h) }
+        var len = 0
+        if let ptr = ctl_get_object(h, location.object, &len) ?? ctl_get_mp4_item(h, location.mp4Item, &len) {
+            defer { free(ptr) }
+            return Data(bytes: ptr, count: len)
+        }
+        guard let text = ctl_get(h, location.comment) else { return nil }
+        defer { free(text) }
+        return Data(String(cString: text).utf8)
+    }
+
     public func coverPixelSize() -> Int? {
         guard let h = try? open() else { return nil }
         defer { ctl_close(h) }

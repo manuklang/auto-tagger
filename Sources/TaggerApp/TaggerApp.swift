@@ -5,16 +5,22 @@ import SwiftUI
 struct TaggerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @ViewState private var settings = AppSettings()
+    @ViewState private var player = PlayerModel()
+    @ViewState private var cueLibrary = CueLibrary()
 
     var body: some Scene {
         Window("Auto-Tagger", id: "main") {
             ContentView()
                 .environment(settings)
                 .environment(appDelegate.library)
-                .frame(minWidth: 1000, minHeight: 600)
+                .environment(player)
+                .environment(cueLibrary)
+                .frame(minWidth: 1040, minHeight: 660)
                 .background(WindowCloseGuard { appDelegate.confirmDiscard() })
         }
-        .defaultSize(width: 1240, height: 760)
+        .windowStyle(.hiddenTitleBar)
+        .windowBackgroundDragBehavior(.enabled)
+        .defaultSize(width: 1280, height: 820)
         .commands {
             AppCommands(library: appDelegate.library)
         }
@@ -22,6 +28,7 @@ struct TaggerApp: App {
         Settings {
             SettingsView()
                 .environment(settings)
+                .environment(cueLibrary)
         }
     }
 }
@@ -38,6 +45,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate()
+    }
+
+    /// Files from DJBOX or "Öffnen mit" in the Finder; also called right after a launch for them.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        library.open(urls.filter(\.isFileURL))
+        // Launched for files, SwiftUI creates the window but does not show it.
+        DispatchQueue.main.async {
+            application.windows.first { $0.identifier?.rawValue == "main" }?.makeKeyAndOrderFront(nil)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

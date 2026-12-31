@@ -13,6 +13,10 @@ struct AppCommands: Commands {
             Button("Auswahl speichern") { library.save(onlySelection: true) }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(library.isBusy || library.selectedPendingCount == 0)
+            Divider()
+            Button("Auswahl an DJBOX senden") { library.sendToDJBOX(library.selection) }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+                .disabled(library.isBusy || library.selection.isEmpty)
         }
         CommandGroup(after: .undoRedo) {
             Button("Letztes Speichern rückgängig machen") { library.undo() }

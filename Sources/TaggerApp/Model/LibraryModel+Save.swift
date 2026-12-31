@@ -48,6 +48,7 @@ extension LibraryModel {
         Task {
             let results = await writer.save(changes)
             let reloaded = await Self.reload(results)
+            DJBOXLink.tagsChanged(reloaded)
             var summary = WriteSummary(isUndo: false)
             var written: [URL: SavedPending] = [:]
             for result in results {
@@ -100,6 +101,7 @@ extension LibraryModel {
         Task {
             let results = await writer.undoLast()
             let reloaded = await Self.reload(results)
+            DJBOXLink.tagsChanged(reloaded)
             // Files whose restore failed stay undoable (the writer kept their snapshots); the rest is done.
             lastSaved = restored.filter { entry in
                 results.contains { r in

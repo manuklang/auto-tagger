@@ -138,15 +138,28 @@ extension CuePoint {
     var title: String { name.isEmpty ? (end == nil ? "Cue" : "Loop") : name }
 
     var tint: SwiftUI.Color {
-        guard let color else { return end == nil ? .orange : .green }
-        return SwiftUI.Color(red: Double(color.red) / 255, green: Double(color.green) / 255,
-                             blue: Double(color.blue) / 255)
+        guard let rgb = displayColor else { return end == nil ? .orange : .green }
+        return SwiftUI.Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
     }
 
     /// Black or white, whichever reads better on `tint`.
     var badgeText: SwiftUI.Color {
-        guard let color else { return .black }
-        let light = 0.299 * Double(color.red) + 0.587 * Double(color.green) + 0.114 * Double(color.blue)
-        return light > 140 ? .black : .white
+        guard let rgb = displayColor else { return .black }
+        return Self.lightness(rgb) > 0.55 ? .black : .white
+    }
+
+    /// The cue's colour, mixed with white when it is too dark to stand out on the dark card.
+    private var displayColor: (red: Double, green: Double, blue: Double)? {
+        guard let color else { return nil }
+        let rgb = (red: Double(color.red) / 255, green: Double(color.green) / 255, blue: Double(color.blue) / 255)
+        let lightness = Self.lightness(rgb)
+        guard lightness < 0.4 else { return rgb }
+        let white = (0.4 - lightness) / (1 - lightness)
+        return (red: rgb.red + (1 - rgb.red) * white, green: rgb.green + (1 - rgb.green) * white,
+                blue: rgb.blue + (1 - rgb.blue) * white)
+    }
+
+    private static func lightness(_ rgb: (red: Double, green: Double, blue: Double)) -> Double {
+        0.299 * rgb.red + 0.587 * rgb.green + 0.114 * rgb.blue
     }
 }

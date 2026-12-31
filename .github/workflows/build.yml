@@ -1,0 +1,53 @@
+name: Auto-Tagger bauen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'claude/**']
+    paths: ['Sources/**', 'Tests/**', 'Resources/**', 'Scripts/**', 'Package.swift', 'Package.resolved', '.github/workflows/build.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain und TagLib
+        run: |
+          swift --version
+          brew install taglib
+      - name: Tests
+        run: swift test
+      - name: App und DMG bauen
+        run: |
+          ./Scripts/build-app.sh
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/Auto-Tagger.app/Contents/Info.plist)
+          STAGE=$(mktemp -d)
+          ditto build/Auto-Tagger.app "$STAGE/Auto-Tagger.app"
+          ln -s /Applications "$STAGE/Programme"
+          hdiutil create -volname "Auto-Tagger" -srcfolder "$STAGE" -ov -format UDZO "build/Auto-Tagger-$VERSION.dmg"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Prüfen, dass die App startet
+        run: |
+          codesign --verify --deep --strict build/Auto-Tagger.app
+          build/Auto-Tagger.app/Contents/MacOS/TaggerApp & PID=$!
+          sleep 8
+          kill -0 $PID
+          kill $PID
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Auto-Tagger
+          path: build/*.dmg
+      - name: Release veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION gibt es schon; für einen neuen Download die Version erhöhen."
+          else
+            gh release create "v$VERSION" "build/Auto-Tagger-$VERSION.dmg" --target "$GITHUB_SHA" --title "Auto-Tagger $VERSION" \
+              --notes "Neuerungen stehen im CHANGELOG. macOS 26 oder neuer, Apple Silicon. Die App ist nicht notarisiert: nach dem Kopieren in den Programme-Ordner einmal \`xattr -cr /Applications/Auto-Tagger.app\` ausführen."
+          fi

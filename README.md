@@ -1,8 +1,14 @@
+<p align="center"><img src="Resources/AppIcon-1024.png" width="128" alt="Icon von Auto-Tagger: weißer Origami-Vogel"></p>
+
 # Auto-Tagger
 
-Native macOS-App (SwiftUI), die DJ-Tracks automatisch mit Metadaten aus Online-Plattformen taggt:
-Titel, Artist, Label, Genre, BPM, Key, Erscheinungsdatum, Cover und mehr. Unterstützte Formate: MP3, FLAC, AIFF,
-WAV, M4A/AAC und OGG. Dateien oder ganze Ordner in das Fenster ziehen, Felder und Plattformen wählen, "Taggen" drücken.
+Auto-Tagger ergänzt Titel, Künstler, Label, Genre, BPM, Tonart, Erscheinungsdatum und Cover deiner DJ-Tracks aus
+Online-Plattformen. Du prüfst jeden Vorschlag, bevor er in die Datei geschrieben wird. Die App ist nativ für macOS
+gebaut (SwiftUI) und arbeitet mit [DJBOX](https://github.com/manuklang/djbox) zusammen.
+
+[Webseite](https://manuklang.github.io/djbox/auto-tagger/) | [Download](https://github.com/manuklang/auto-tagger-/releases/latest) | [Änderungen](CHANGELOG.md)
+
+![Auto-Tagger mit Trackliste und Vorschlägen](docs/images/pruefen.webp)
 
 > **Wichtig: Erstelle vor dem ersten Lauf ein Backup deiner Musik!**
 > Auto-Tagger schreibt die Tags direkt in die Originaldateien. Es gibt keine automatischen Sicherungskopien;
@@ -10,13 +16,53 @@ WAV, M4A/AAC und OGG. Dateien oder ganze Ordner in das Fenster ziehen, Felder un
 > Nicht ausgewählte Felder werden nie angefasst; Treffer unterhalb der eingestellten Strenge werden als
 > "nicht gefunden" markiert statt falsch getaggt.
 
-## Voraussetzungen
+## Was die App kann
+
+- **Taggen:** Dateien oder ganze Ordner ins Fenster ziehen, Felder und Plattformen wählen, „Taggen“ drücken.
+  Unterstützt MP3, FLAC, AIFF, WAV, M4A/AAC und OGG.
+- **Prüfen:** Alter und neuer Wert stehen nebeneinander. Du nimmst Vorschläge an, änderst oder verwirfst sie.
+- **Anhören:** Tracks direkt abspielen, mit Wellenform und Cue-Punkten.
+- **Sicher speichern:** Jede Datei wird nach dem Schreiben neu gelesen und verglichen. Die letzte Speicherung lässt
+  sich zurücknehmen.
+- **Cover:** Eigenes Bild wählen, Cover entfernen oder neu holen.
+- **Quellen ordnen:** Beatport, Bandcamp, Deezer, iTunes, MusicBrainz, Discogs und Spotify in deiner Reihenfolge.
+- **Mit DJBOX verbunden:** Tracks und Tags wandern zwischen beiden Programmen.
+
+| Abspielen mit Cues | Plattformen |
+|---|---|
+| ![Player mit Wellenform und Cue-Punkten](docs/images/player.webp) | ![Plattformen in sortierbarer Reihenfolge](docs/images/plattformen.webp) |
+
+## Verbindung mit DJBOX
+
+Sind Auto-Tagger ab 1.3 und [DJBOX](https://github.com/manuklang/djbox) ab 1.2 installiert, finden sie sich von
+selbst. Alles bleibt auf deinem Mac.
+
+| Richtung | Was passiert |
+|---|---|
+| DJBOX zu Auto-Tagger | `⇧⌘T` in DJBOX öffnet die ausgewählten Tracks hier zum Bearbeiten. |
+| Auto-Tagger zu DJBOX | Gespeicherte Titel, Künstler, Alben und Genres erscheinen in der DJBOX-Bibliothek, auch wenn DJBOX beim Speichern geschlossen war. |
+| Auto-Tagger zu DJBOX | `⇧⌘D` schickt die Auswahl in die DJBOX-Sammlung. Ein einzelner Track lädt in ein leeres Deck, ein geladenes Deck wird nie ersetzt. |
+| DJBOX zu Auto-Tagger | Hot Cues aus DJBOX erscheinen auf der Wellenform, wenn weder die Datei noch der rekordbox-Export Cues enthält. |
+
+Leerst du ein Feld und speicherst, behält DJBOX dort den alten Wert.
+
+## Installieren
+
+1. DMG aus dem [neuesten Release](https://github.com/manuklang/auto-tagger-/releases/latest) laden und Auto-Tagger in
+   den Programme-Ordner ziehen. Du brauchst macOS 26 und einen Mac mit Apple-Chip.
+2. Die App ist nicht von Apple notarisiert. Einmal im Terminal freigeben:
+
+   ```sh
+   xattr -cr /Applications/Auto-Tagger.app
+   ```
+
+## Selbst bauen
+
+Dafür brauchst du:
 
 - macOS 26 oder neuer (Apple Silicon)
 - Swift 6 Toolchain (Command Line Tools genügen, Xcode ist nicht nötig)
 - [Homebrew](https://brew.sh) mit TagLib
-
-## Bauen
 
 ```sh
 brew install taglib
@@ -29,7 +75,8 @@ Rubik (SIL OFL, `Resources/Fonts`) und die benötigten Bibliotheken (TagLib) in 
 und kann nach `/Programme` verschoben werden. Beim ersten Start gegebenenfalls Rechtsklick > "Öffnen", da die
 App nicht notarisiert ist.
 
-Tests: `swift test`. Kommandozeilen-Variante: `swift run tagger-cli`.
+Tests: `swift test`. Kommandozeilen-Variante: `swift run tagger-cli`. GitHub Actions baut und testet jede Änderung
+auf einem Mac und legt für neue Versionen auf `main` ein Release mit DMG an.
 
 ## Prüfen, Speichern, Rückgängig
 
@@ -70,11 +117,12 @@ werden nur genutzt, wenn `DISCOGS_TOKEN` bzw. `SPOTIFY_CLIENT_ID` und `SPOTIFY_S
 
 Tracks lassen sich in der Liste (Klick auf das Cover oder Leertaste) und unter „Prüfen“ abspielen. Dort zeigt die
 Wellenform auch die Cue-Punkte; ein Klick auf einen Cue spielt ab dieser Stelle. Die App zeigt Cues nur an und
-ändert sie nie. Sie kommen aus zwei Quellen:
+ändert sie nie. Sie kommen aus drei Quellen:
 
 - **Aus der Datei:** Cues von Mixed In Key und Serato (mit Farben und Loops).
 - **Aus rekordbox:** über den XML-Export der Sammlung, auszuwählen in den Einstellungen (Cmd+,). Kennt der Export
   einen Track, haben seine Cues Vorrang.
+- **Aus DJBOX:** die dort gesetzten Hot Cues, wenn die anderen beiden Quellen keine liefern.
 
 ## Zugangsdaten (optional)
 

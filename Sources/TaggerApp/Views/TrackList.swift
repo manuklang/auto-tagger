@@ -1,3 +1,4 @@
+import AppKit
 import CoreTransferable
 import SwiftUI
 import TaggerCore
@@ -38,8 +39,8 @@ struct TrackList: View {
                 ScrollViewReader { proxy in
                     List(selection: $library.selection) {
                         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            TrackRow(number: index + 1, row: row)
-                                .dropDestination(for: RowDrop.self) { items, _ in drop(items, on: row.id) }
+                            TrackRow(number: index + 1, row: row, isSelected: library.selection.contains(row.id))
+                                .dropDestination(for: RowDrop.self) { items, _ -> Bool in drop(items, on: row.id) }
                                 .listRowSeparator(.hidden)
                         }
                     }
@@ -120,11 +121,10 @@ private struct TrackActions: View {
 private struct TrackRow: View {
     let number: Int
     let row: FileRow
-    /// Increased while the row is selected in the active window: the background is then the accent colour.
-    @Environment(\.backgroundProminence) private var prominence
+    let isSelected: Bool
 
     var body: some View {
-        let isProminent = prominence == .increased
+        let isProminent = isSelected
         HStack(spacing: 14) {
             Text(number < 10 ? "0\(number)" : "\(number)")
                 .font(.rubik(13, .medium).monospacedDigit())
@@ -161,7 +161,37 @@ private struct TrackRow: View {
             .accessibilityLabel("Aktionen für \(row.displayTitle)")
         }
         .padding(.vertical, 5)
+        .background {
+            RoundedRectangle(cornerRadius: 14)
+                .fill(isSelected ? Theme.accent : .clear)
+                .padding(.horizontal, -8)
+        }
+        .background { NativeHighlightOff() }
         .contentShape(.rect)
+    }
+}
+
+/// Switches off the selection highlight of the table behind the `List`; selection itself keeps working.
+private struct NativeHighlightOff: NSViewRepresentable {
+    func makeNSView(context: Context) -> FinderView { FinderView() }
+    func updateNSView(_ view: FinderView, context: Context) { view.apply() }
+
+    final class FinderView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        func apply() {
+            var ancestor = superview
+            while let view = ancestor {
+                if let table = view as? NSTableView {
+                    if table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
+                    return
+                }
+                ancestor = view.superview
+            }
+        }
     }
 }
 
@@ -198,7 +228,6 @@ private struct StatusCell: View {
         }
         .font(.rubik(12, .medium))
         .lineLimit(1)
-        .frame(maxWidth: 260, alignment: .trailing)
     }
 
     private var look: (text: String, color: Color, help: String) {

@@ -21,12 +21,15 @@ struct OptionsPane: View {
                 VStack(spacing: 12) {
                     ForEach(Self.groups, id: \.0) { title, fields in
                         PaneCard(title: title) {
-                            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading),
+                            // The right column is wider: "Erscheinungsdatum" has to fit on one line.
+                            LazyVGrid(columns: [GridItem(.fixed(120), spacing: 6, alignment: .leading),
                                                 GridItem(.flexible(), alignment: .leading)],
                                       alignment: .leading, spacing: 9) {
                                 ForEach(fields, id: \.self) { field in
                                     Toggle(field.germanName, isOn: fieldBinding(field))
                                         .toggleStyle(.checkbox)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.9)
                                 }
                             }
                         }

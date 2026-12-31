@@ -3,7 +3,7 @@ import Observation
 import TaggerCore
 
 /// Cue points for the player: from the chosen rekordbox export if it knows the track, else from the file, else
-/// the hot cues set in DJBOX Native.
+/// the hot cues set in DJBOX.
 @Observable @MainActor
 final class CueLibrary {
     enum State: Equatable { case none, loading, ready(tracks: Int), failed }

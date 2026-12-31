@@ -99,7 +99,7 @@ final class LibraryModel {
         }
     }
 
-    /// Hands the files of these rows to DJBOX Native, as they are on disk.
+    /// Hands the files of these rows to DJBOX, as they are on disk.
     func sendToDJBOX(_ ids: Set<URL>) {
         let files = rows.map(\.id).filter(ids.contains)
         Task { djboxError = await DJBOXLink.send(files) }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Messages to DJBOX Native: files to take into its collection, or files whose tags were just written.
+/// Messages to DJBOX: files to take into its collection, or files whose tags were just written.
 /// Each message is one JSON file in DJBOX's `inbox` folder, where it waits until DJBOX runs.
 public enum DJBOXInbox {
     public enum Action: String, Codable, Sendable { case add, update }
@@ -8,7 +8,7 @@ public enum DJBOXInbox {
     /// Posted system-wide after a message was written, so that a running DJBOX reads it at once.
     public static let notification = Notification.Name("app.djbox.native.inbox")
 
-    /// DJBOX Native's data folder.
+    /// DJBOX's data folder.
     public static var defaultRoot: URL {
         URL.applicationSupportDirectory.appending(path: "DJBOX Native", directoryHint: .isDirectory)
     }

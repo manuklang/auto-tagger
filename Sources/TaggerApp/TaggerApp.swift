@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApplication.shared.activate()
     }
 
-    /// Files from DJBOX Native or "Öffnen mit" in the Finder; also called right after a launch for them.
+    /// Files from DJBOX or "Öffnen mit" in the Finder; also called right after a launch for them.
     func application(_ application: NSApplication, open urls: [URL]) {
         library.open(urls.filter(\.isFileURL))
         // Launched for files, SwiftUI creates the window but does not show it.

@@ -1,7 +1,7 @@
 import AppKit
 import TaggerCore
 
-/// Connection to DJBOX Native: sends tracks there and reports files whose tags were saved.
+/// Connection to DJBOX: sends tracks there and reports files whose tags were saved.
 @MainActor
 enum DJBOXLink {
     private static let bundleID = "app.djbox.native"
@@ -17,7 +17,7 @@ enum DJBOXLink {
     /// Adds the files to DJBOX's collection and brings DJBOX to the front. Returns a message if that fails.
     static func send(_ files: [URL]) async -> String? {
         guard let app = newestApp() else {
-            return "Dafür brauchst du DJBOX Native \(minimumVersion) oder neuer im Programme-Ordner."
+            return "Dafür brauchst du DJBOX \(minimumVersion) oder neuer im Programme-Ordner."
         }
         let tags = await Task.detached(priority: .userInitiated) {
             files.reduce(into: [URL: TrackTags]()) { result, file in

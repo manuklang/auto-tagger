@@ -1,6 +1,6 @@
 import Foundation
 
-/// Hot cues set in DJBOX Native, read from its `library.json`. Never writes it.
+/// Hot cues set in DJBOX, read from its `library.json`. Never writes it.
 public enum DJBOXLibrary {
     public static func cues(for url: URL, root: URL = DJBOXInbox.defaultRoot) -> [CuePoint] {
         guard let data = try? Data(contentsOf: root.appending(path: "library.json")) else { return [] }

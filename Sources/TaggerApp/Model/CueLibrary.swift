@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import TaggerCore
 
-/// Cue points for the player: from the chosen rekordbox export if it knows the track, else from the file.
+/// Cue points for the player: from the chosen rekordbox export if it knows the track, else from the file, else
+/// the hot cues set in DJBOX Native.
 @Observable @MainActor
 final class CueLibrary {
     enum State: Equatable { case none, loading, ready(tracks: Int), failed }
@@ -37,7 +38,9 @@ final class CueLibrary {
         let rekordbox = rekordbox
         return await Task.detached(priority: .userInitiated) {
             let own = rekordbox?.cues(for: url) ?? []
-            return own.isEmpty ? EmbeddedCues.read(url) : own
+            if !own.isEmpty { return own }
+            let embedded = EmbeddedCues.read(url)
+            return embedded.isEmpty ? DJBOXLibrary.cues(for: url) : embedded
         }.value
     }
 

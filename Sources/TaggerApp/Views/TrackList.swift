@@ -120,6 +120,9 @@ private struct TrackActions: View {
         Button("Änderungen verwerfen") { library.discard(rows: ids) }
             .disabled(library.isBusy || !targets.contains { $0.pending != nil })
         Divider()
+        Button(ids.count == 1 ? "An DJBOX senden" : "\(ids.count) Tracks an DJBOX senden") { library.sendToDJBOX(ids) }
+            .disabled(library.isBusy)
+        Divider()
         CoverMenuItems(targets: ids)
     }
 }

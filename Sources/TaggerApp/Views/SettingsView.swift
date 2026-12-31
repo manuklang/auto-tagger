@@ -52,7 +52,8 @@ struct SettingsView: View {
                 Text("Cues aus rekordbox")
             } footer: {
                 Text("""
-                    Cues von Mixed In Key und Serato liest die App direkt aus den Dateien. Für rekordbox-Cues \
+                    Cues von Mixed In Key und Serato liest die App direkt aus den Dateien, Hot Cues aus DJBOX direkt aus \
+                    dessen Bibliothek. Für rekordbox-Cues \
                     exportiere dort die Sammlung im XML-Format und wähle die Datei hier aus. Nach Änderungen in \
                     rekordbox exportierst du neu und startest die App neu.
                     """)

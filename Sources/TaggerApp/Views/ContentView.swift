@@ -62,6 +62,11 @@ struct ContentView: View {
         } message: {
             Text(library.coverError ?? "")
         }
+        .alert("DJBOX konnte die Tracks nicht übernehmen", isPresented: djboxErrorShown) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(library.djboxError ?? "")
+        }
         .alert("Ungespeicherte Änderungen", isPresented: $confirmsClear) {
             Button("Abbrechen", role: .cancel) {}
                 .keyboardShortcut(.defaultAction)
@@ -95,6 +100,10 @@ struct ContentView: View {
 
     private func binding(for message: Binding<String?>) -> Binding<Bool> {
         Binding { message.wrappedValue != nil } set: { if !$0 { message.wrappedValue = nil } }
+    }
+
+    private var djboxErrorShown: Binding<Bool> {
+        Binding { library.djboxError != nil } set: { if !$0 { library.djboxError = nil } }
     }
 
     private var coverErrorShown: Binding<Bool> {

@@ -19,9 +19,9 @@ final class LibraryModel {
             selection.formIntersection(visibleRows.map(\.id))
         }
     }
-    var isRunning = false
-    var isSaving = false
-    var isAdding = false
+    var isRunning = false { didSet { openWaiting() } }
+    var isSaving = false { didSet { openWaiting() } }
+    var isAdding = false { didSet { openWaiting() } }
     var canUndo = false
     /// What the current (or last) engine run does: tag all selected fields, or fetch covers only.
     var runKind: RunKind = .tag
@@ -34,6 +34,8 @@ final class LibraryModel {
     var writeSummary: WriteSummary?
     /// Message for the "image can't be used" alert of the cover tools.
     var coverError: String?
+    /// Message for the "DJBOX" alert.
+    var djboxError: String?
     /// Last error per platform from the most recent run ("blocked" = bot protection).
     var platformErrors: [PlatformID: String] = [:]
 
@@ -44,6 +46,8 @@ final class LibraryModel {
     @ObservationIgnored var statusBeforeRun: [URL: RowStatus] = [:]
     /// The pending changes of the last save that reached the disk, given back to the rows on undo.
     @ObservationIgnored var lastSaved: [URL: SavedPending] = [:]
+    /// Files another app handed over while the list was busy.
+    @ObservationIgnored private var waitingFiles: [URL] = []
     /// Bumped on every row mutation; lets the quit confirmation notice changes made after it was given.
     @ObservationIgnored private(set) var revision = 0
 
@@ -79,23 +83,47 @@ final class LibraryModel {
 
     // MARK: - Files
 
+    /// Files another app (DJBOX, Finder) opens here: they are added and selected, once the list is free.
+    func open(_ urls: [URL]) {
+        waitingFiles += urls
+        openWaiting()
+    }
+
+    private func openWaiting() {
+        guard !waitingFiles.isEmpty, !isBusy else { return }
+        Task {
+            guard !isBusy else { return } // the end of that work calls again
+            let files = waitingFiles
+            waitingFiles = []
+            add(files, select: true)
+        }
+    }
+
+    /// Hands the files of these rows to DJBOX Native, as they are on disk.
+    func sendToDJBOX(_ ids: Set<URL>) {
+        let files = rows.map(\.id).filter(ids.contains)
+        Task { djboxError = await DJBOXLink.send(files) }
+    }
+
     /// Adds audio files from files and folders (recursive). Tags are read off the main thread.
-    func add(_ urls: [URL]) {
+    func add(_ urls: [URL], select: Bool = false) {
         guard !isBusy, !urls.isEmpty else { return }
         isAdding = true
         searchText = "" // new rows must not stay hidden behind an old search
         hideProgress()
         let known = Set(index.keys)
         Task {
-            let newRows = await Task.detached(priority: .userInitiated) { () -> [FileRow] in
+            let (files, newRows) = await Task.detached(priority: .userInitiated) { () -> ([URL], [FileRow]) in
                 let accessed = urls.filter { $0.startAccessingSecurityScopedResource() }
                 defer { accessed.forEach { $0.stopAccessingSecurityScopedResource() } }
-                return FileScanner.audioFiles(in: urls).filter { !known.contains($0) }.map(FileRow.init(url:))
+                let files = FileScanner.audioFiles(in: urls)
+                return (files, files.filter { !known.contains($0) }.map(FileRow.init(url:)))
             }.value
             for row in newRows where index[row.id] == nil {
                 index[row.id] = rows.count
                 rows.append(row)
             }
+            if select, !files.isEmpty { selection = Set(files) }
             isAdding = false
         }
     }

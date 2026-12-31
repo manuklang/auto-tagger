@@ -87,11 +87,12 @@ private struct TrackReview: View {
     }
 }
 
-/// Large cover, title and artist as they will be after saving, and the transport row: discard, previous,
-/// save (or tag), next, undo.
+/// Large cover, title and artist as they will be after saving, the transport row (discard, previous, play,
+/// next, undo), waveform with cue points, and the main action: save or tag this track.
 private struct PlayerCard: View {
     @Environment(AppSettings.self) private var settings
     @Environment(LibraryModel.self) private var library
+    @Environment(PlayerModel.self) private var player
     let row: FileRow
 
     var body: some View {
@@ -108,6 +109,8 @@ private struct PlayerCard: View {
             .multilineTextAlignment(.center)
             .textSelection(.enabled)
             transport
+            WaveformPanel(url: row.id)
+            mainAction
             if !facts.isEmpty {
                 Text(facts)
                     .font(.rubik(12, .medium).monospacedDigit())
@@ -135,14 +138,14 @@ private struct PlayerCard: View {
                 .disabled(library.isBusy || row.pending == nil)
                 .help("Änderungen an diesem Track verwerfen")
             Button("Vorheriger Track", systemImage: "backward.end.fill") {
-                if let previous { library.selection = [previous] }
+                if let previous { show(previous) }
             }
             .buttonStyle(CircleButtonStyle())
             .disabled(previous == nil)
             .help("Vorheriger Track")
-            mainButton
+            playButton
             Button("Nächster Track", systemImage: "forward.end.fill") {
-                if let next { library.selection = [next] }
+                if let next { show(next) }
             }
             .buttonStyle(CircleButtonStyle())
             .disabled(next == nil)
@@ -154,22 +157,37 @@ private struct PlayerCard: View {
         }
     }
 
+    /// Selects the track; if this one is playing, the new one plays on.
+    private func show(_ id: URL) {
+        if player.isPlaying(row.id) { player.play(id) }
+        library.selection = [id]
+    }
+
+    private var playButton: some View {
+        let isPlaying = player.isPlaying(row.id)
+        return Button(isPlaying ? "Anhalten" : "Abspielen", systemImage: isPlaying ? "pause.fill" : "play.fill") {
+            player.toggle(row.id)
+        }
+        .buttonStyle(CircleButtonStyle(diameter: 52, prominent: true))
+        .help(isPlaying ? "Anhalten (Leertaste in der Liste)" : "Abspielen (Leertaste in der Liste)")
+    }
+
     @ViewBuilder
-    private var mainButton: some View {
+    private var mainAction: some View {
         if row.hasPending {
-            Button("Diesen Track speichern", systemImage: "checkmark") {
+            Button("Track speichern", systemImage: "square.and.arrow.down") {
                 library.selection = [row.id]
                 library.save(onlySelection: true)
             }
-            .buttonStyle(CircleButtonStyle(diameter: 52, prominent: true))
+            .buttonStyle(PillButtonStyle())
             .disabled(library.isBusy)
             .help("Diesen Track speichern")
         } else {
-            Button("Diesen Track taggen", systemImage: "sparkles") {
+            Button("Track taggen", systemImage: "sparkles") {
                 library.selection = [row.id]
                 library.start(settings: settings)
             }
-            .buttonStyle(CircleButtonStyle(diameter: 52, prominent: true))
+            .buttonStyle(PillButtonStyle())
             .disabled(!library.canTag(settings))
             .help("Vorschläge für diesen Track holen")
         }

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(LibraryModel.self) private var library
+    @Environment(PlayerModel.self) private var player
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewState private var pane: Pane? = .review
     @ViewState private var showsImporter = false
@@ -70,6 +71,9 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showsBackupWarning) {
             BackupWarning()
+        }
+        .onChange(of: library.rows.isEmpty) { _, isEmpty in
+            if isEmpty { player.stop() } // the list was cleared
         }
         .onAppear {
             if !settings.hasSeenBackupWarning { showsBackupWarning = true }

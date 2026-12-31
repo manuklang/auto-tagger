@@ -66,6 +66,16 @@ swift run tagger-cli tag --undo /tmp/tagtest/*
 Der Dateiname ("Artist - Titel") dient als Suchanfrage, wenn die Datei noch keine Tags hat. Discogs und Spotify
 werden nur genutzt, wenn `DISCOGS_TOKEN` bzw. `SPOTIFY_CLIENT_ID` und `SPOTIFY_SECRET` gesetzt sind.
 
+## Abspielen und Cues
+
+Tracks lassen sich in der Liste (Klick auf das Cover oder Leertaste) und unter „Prüfen“ abspielen. Dort zeigt die
+Wellenform auch die Cue-Punkte; ein Klick auf einen Cue spielt ab dieser Stelle. Die App zeigt Cues nur an und
+ändert sie nie. Sie kommen aus zwei Quellen:
+
+- **Aus der Datei:** Cues von Mixed In Key und Serato (mit Farben und Loops).
+- **Aus rekordbox:** über den XML-Export der Sammlung, auszuwählen in den Einstellungen (Cmd+,). Kennt der Export
+  einen Track, haben seine Cues Vorrang.
+
 ## Zugangsdaten (optional)
 
 Discogs und Spotify brauchen Schlüssel; ohne sie werden diese Plattformen übersprungen. Die Schlüssel gibst du in

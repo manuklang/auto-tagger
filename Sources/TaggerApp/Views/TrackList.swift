@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// the proposed cover of the selection (or of that row).
 struct TrackList: View {
     @Environment(LibraryModel.self) private var library
+    @Environment(PlayerModel.self) private var player
 
     var body: some View {
         @Bindable var library = library
@@ -48,6 +49,11 @@ struct TrackList: View {
                     .scrollContentBackground(.hidden)
                     .contextMenu(forSelectionType: URL.self) { ids in
                         if !ids.isEmpty { TrackActions(ids: ids) }
+                    }
+                    .onKeyPress(.space) {
+                        guard library.selection.count == 1, let id = library.selection.first else { return .ignored }
+                        player.toggle(id)
+                        return .handled
                     }
                     .onChange(of: library.selection) { _, selection in
                         if selection.count == 1, let id = selection.first { proxy.scrollTo(id) }
@@ -122,6 +128,8 @@ private struct TrackRow: View {
     let number: Int
     let row: FileRow
     let isSelected: Bool
+    @Environment(PlayerModel.self) private var player
+    @ViewState private var isHovered = false
 
     var body: some View {
         let isProminent = isSelected
@@ -131,8 +139,7 @@ private struct TrackRow: View {
                 .foregroundStyle(isProminent ? .white : Theme.inkSecondary)
                 .frame(minWidth: 26, alignment: .trailing)
                 .accessibilityHidden(true)
-            CoverImage(source: row.coverSource, size: 44, cornerRadius: 12)
-                .accessibilityHidden(true)
+            cover
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.displayTitle)
                     .font(.rubik(14, .medium))
@@ -168,6 +175,27 @@ private struct TrackRow: View {
         }
         .background { NativeHighlightOff() }
         .contentShape(.rect)
+        .onHover { isHovered = $0 }
+    }
+
+    /// The cover is also the play button; the symbol shows while the pointer is over the row or it plays.
+    private var cover: some View {
+        let isPlaying = player.isPlaying(row.id)
+        return Button { player.toggle(row.id) } label: {
+            CoverImage(source: row.coverSource, size: 44, cornerRadius: 12)
+                .overlay {
+                    if isPlaying || isHovered {
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(.black.opacity(0.45), in: .rect(cornerRadius: 12))
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .help(isPlaying ? "Anhalten" : "Abspielen")
+        .accessibilityLabel(isPlaying ? "\(row.displayTitle) anhalten" : "\(row.displayTitle) abspielen")
     }
 }
 

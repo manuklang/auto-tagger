@@ -44,6 +44,12 @@ int ctl_picture_count(ctl_handle *handle, const char *type);
 /// just the front cover.
 void ctl_set_cover(ctl_handle *handle, const unsigned char *data, size_t len, const char *mime);
 
+/// Returns the data of the ID3v2 GEOB frame with this description (MP3, AIFF, WAV), or NULL. Caller frees.
+unsigned char *ctl_get_object(ctl_handle *handle, const char *description, size_t *len);
+
+/// Returns the first value of an MP4 item by its full name (e.g. "----:com.vendor:name"), or NULL. Caller frees.
+unsigned char *ctl_get_mp4_item(ctl_handle *handle, const char *name, size_t *len);
+
 /// Audio length in milliseconds, or -1 when the file has no audio properties.
 int ctl_audio_length_ms(ctl_handle *handle);
 

@@ -5,12 +5,16 @@ import SwiftUI
 struct TaggerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @ViewState private var settings = AppSettings()
+    @ViewState private var player = PlayerModel()
+    @ViewState private var cueLibrary = CueLibrary()
 
     var body: some Scene {
         Window("Auto-Tagger", id: "main") {
             ContentView()
                 .environment(settings)
                 .environment(appDelegate.library)
+                .environment(player)
+                .environment(cueLibrary)
                 .frame(minWidth: 1040, minHeight: 660)
                 .background(WindowCloseGuard { appDelegate.confirmDiscard() })
         }
@@ -24,6 +28,7 @@ struct TaggerApp: App {
         Settings {
             SettingsView()
                 .environment(settings)
+                .environment(cueLibrary)
         }
     }
 }
